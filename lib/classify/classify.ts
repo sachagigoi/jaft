@@ -1,4 +1,6 @@
 import Anthropic from '@anthropic-ai/sdk';
+import { getVercelOidcToken } from '@vercel/oidc';
+import { modelConfig } from './model-config';
 import { SYSTEM_PROMPT, userPrompt } from './prompt';
 
 /** Appelle le modèle et renvoie l'entrée de l'outil « ranger » (ou ce que le modèle a produit). */
@@ -34,9 +36,12 @@ export async function classifyItem(item: ClassifiableItem, existing: string[], c
 }
 
 export const anthropicCall: CallModel = async (system, user) => {
-  const client = new Anthropic();
+  const cfg = modelConfig(process.env);
+  const client = cfg.via === 'gateway'
+    ? new Anthropic({ apiKey: await getVercelOidcToken(), baseURL: cfg.baseURL })
+    : new Anthropic();
   const res = await client.messages.create({
-    model: process.env.CLAUDE_MODEL ?? 'claude-haiku-5-5',
+    model: cfg.model,
     max_tokens: 300,
     system,
     tools: [{

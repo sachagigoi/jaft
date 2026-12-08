@@ -17,8 +17,8 @@
 | `RAYON_OWNER_ID` | l'UID créé à l'étape 1.3 |
 | `RAYON_API_TOKEN` | une longue chaîne aléatoire (`openssl rand -hex 32`), pour l'extension et le Raccourci |
 | `CRON_SECRET` | une autre chaîne aléatoire (Vercel l'envoie aux crons) |
-| `ANTHROPIC_API_KEY` | ta clé API Claude |
-| `CLAUDE_MODEL` | facultatif, `claude-haiku-5-5` par défaut |
+| `ANTHROPIC_API_KEY` | facultatif : sans elle, le classement passe par **Vercel AI Gateway** (aucune clé à créer, facturé sur ton compte Vercel) |
+| `CLAUDE_MODEL` | facultatif : `anthropic/claude-haiku-5.5` par défaut via AI Gateway, `claude-haiku-5-5` avec une clé Anthropic |
 | `APP_URL` | `https://TON-APP` (sans slash final) |
 | `GOOGLE_CLIENT_ID` / `GOOGLE_CLIENT_SECRET` | Google Cloud : API YouTube Data v3 + écran OAuth ; redirection `https://TON-APP/api/connect/youtube` |
 | `SPOTIFY_CLIENT_ID` / `SPOTIFY_CLIENT_SECRET` | developer.spotify.com ; redirection `https://TON-APP/api/connect/spotify` |

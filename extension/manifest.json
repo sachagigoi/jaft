@@ -1,0 +1,28 @@
+{
+  "manifest_version": 3,
+  "name": "Jaft",
+  "version": "0.1.0",
+  "description": "Envoie tes favoris et la page en cours vers ta bibliothèque Jaft.",
+  "permissions": [
+    "bookmarks",
+    "activeTab",
+    "scripting",
+    "storage",
+    "alarms"
+  ],
+  "background": {
+    "service_worker": "background.js",
+    "type": "module"
+  },
+  "action": {
+    "default_popup": "popup.html",
+    "default_title": "Envoyer à Jaft"
+  },
+  "options_page": "options.html",
+  "icons": {
+    "128": "icon.png"
+  },
+  "optional_host_permissions": [
+    "https://*/*"
+  ]
+}

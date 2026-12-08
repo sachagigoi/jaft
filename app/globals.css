@@ -1,0 +1,42 @@
+/* Tokens du design system Rayon — source : design-system/tokens.json */
+:root {
+  --surface: #FFFFFF;
+  --surface-muted: #F7F4F1;
+  --line: #ECE7E2;
+  --ink: #1C1917;
+  --ink-muted: #6F6862;
+  --accent: #EA580C;
+  --accent-strong: #C2410C;
+  --accent-tint: #FDBA74;
+  --accent-soft: #FED7AA;
+
+  --font-display: Archivo, system-ui, sans-serif;
+  --font-sans: 'Inter Variable', Inter, system-ui, sans-serif;
+
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 20px;
+  --space-8: 32px;
+  --space-11: 44px;
+
+  --radius-sm: 6px;
+  --radius-md: 8px;
+  --radius-lg: 10px;
+}
+
+* { box-sizing: border-box; }
+html, body { margin: 0; background: var(--surface); color: var(--ink); font-family: var(--font-sans); font-size: 15px; line-height: 22px; }
+a { color: inherit; text-decoration: none; }
+a:hover { color: var(--accent-strong); }
+h1, h2, h3 { font-family: var(--font-display); margin: 0; }
+.page-title { font-size: 30px; line-height: 36px; font-weight: 700; letter-spacing: -0.02em; }
+.section-title { font-size: 20px; line-height: 28px; font-weight: 700; }
+.item-title { font-size: 15px; line-height: 20px; font-weight: 600; }
+.meta { font-size: 13px; line-height: 18px; color: var(--ink-muted); }
+.container { max-width: 1180px; margin: 0 auto; padding: 0 var(--space-8); }
+@media (max-width: 600px) { .container { padding: 0 var(--space-4); } }
+.btn { font: inherit; font-weight: 600; font-size: 14px; border: 0; border-radius: var(--radius-md); padding: 10px 16px; cursor: pointer; background: var(--accent-strong); color: #FFFFFF; }
+.btn-ghost { background: var(--surface-muted); color: var(--ink); }
+.input { font: inherit; border: 1px solid var(--line); border-radius: var(--radius-md); padding: 10px 12px; background: var(--surface); color: var(--ink); width: 100%; }
+:focus-visible { outline: 2px solid var(--accent-strong); outline-offset: 2px; }

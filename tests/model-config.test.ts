@@ -15,4 +15,8 @@ describe('modelConfig', () => {
   it('avec une clé Anthropic, convertit un identifiant au format AI Gateway', () => {
     expect(modelConfig({ ANTHROPIC_API_KEY: 'sk-x', CLAUDE_MODEL: 'anthropic/claude-haiku-5.5' })).toEqual({ via: 'anthropic', model: 'claude-haiku-5-5' });
   });
+
+  it('avec AI_GATEWAY_API_KEY : passe par AI Gateway avec cette clé plutôt que le jeton OIDC', () => {
+    expect(modelConfig({ AI_GATEWAY_API_KEY: 'vck_x' })).toEqual({ via: 'gateway', baseURL: 'https://ai-gateway.vercel.sh', model: 'anthropic/claude-haiku-5.5', apiKey: 'vck_x' });
+  });
 });

@@ -38,7 +38,7 @@ export async function classifyItem(item: ClassifiableItem, existing: string[], c
 export const anthropicCall: CallModel = async (system, user) => {
   const cfg = modelConfig(process.env);
   const client = cfg.via === 'gateway'
-    ? new Anthropic({ apiKey: await getVercelOidcToken(), baseURL: cfg.baseURL })
+    ? new Anthropic({ apiKey: cfg.apiKey ?? (await getVercelOidcToken()), baseURL: cfg.baseURL })
     : new Anthropic();
   const res = await client.messages.create({
     model: cfg.model,

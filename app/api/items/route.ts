@@ -1,11 +1,9 @@
 import { NextResponse } from 'next/server';
 import { requireUser, UnauthorizedError } from '@/lib/auth';
 import { ingestItem } from '@/lib/items/ingest';
+import { parseItemRequest } from '@/lib/items/request';
 import { getStore } from '@/lib/store';
 import { enqueueEnrichAndClassify } from '@/lib/pipeline';
-import type { Origin } from '@/lib/items/types';
-
-const ORIGINS: Origin[] = ['extension', 'shortcut'];
 
 export async function POST(req: Request) {
   let userId: string;
@@ -16,17 +14,11 @@ export async function POST(req: Request) {
     throw e;
   }
 
-  const body = await req.json().catch(() => null);
-  if (!body || typeof body !== 'object') return NextResponse.json({ error: 'JSON attendu' }, { status: 400 });
-  const origin: Origin = ORIGINS.includes(body.origin) ? body.origin : 'extension';
-  const url = typeof body.url === 'string' ? body.url : '';
-  if (!url) return NextResponse.json({ error: 'url manquante' }, { status: 400 });
+  const parsed = parseItemRequest(await req.json().catch(() => null));
+  if (!parsed.ok) return NextResponse.json({ error: parsed.error }, { status: 400 });
 
   try {
-    const result = await ingestItem(
-      { url, text: typeof body.text === 'string' ? body.text : undefined, meta: body.meta, origin },
-      { store: getStore(), ownerId: userId, onCreated: enqueueEnrichAndClassify },
-    );
+    const result = await ingestItem(parsed.input, { store: getStore(), ownerId: userId, onCreated: enqueueEnrichAndClassify });
     return NextResponse.json(result, { status: result.created ? 201 : 200 });
   } catch (e) {
     if (e instanceof TypeError || (e instanceof Error && e.message.startsWith('URL'))) {

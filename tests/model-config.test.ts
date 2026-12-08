@@ -11,4 +11,8 @@ describe('modelConfig', () => {
   it('CLAUDE_MODEL surcharge le modèle', () => {
     expect(modelConfig({ CLAUDE_MODEL: 'google/gemini-2.5-flash-lite' }).model).toBe('google/gemini-2.5-flash-lite');
   });
+
+  it('avec une clé Anthropic, convertit un identifiant au format AI Gateway', () => {
+    expect(modelConfig({ ANTHROPIC_API_KEY: 'sk-x', CLAUDE_MODEL: 'anthropic/claude-haiku-5.5' })).toEqual({ via: 'anthropic', model: 'claude-haiku-5-5' });
+  });
 });

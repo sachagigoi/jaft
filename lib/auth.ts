@@ -22,7 +22,7 @@ async function defaultSessionUserId(): Promise<string | null> {
   return data.user?.id ?? null;
 }
 
-/** Accepte la session Supabase ou `Authorization: Bearer RAYON_API_TOKEN` (extension, Raccourci, cron). */
+/** Accepte la session Supabase du propriétaire (RAYON_OWNER_ID) ou `Authorization: Bearer RAYON_API_TOKEN` (extension, Raccourci, cron). */
 export async function requireUser(
   req: Request,
   deps: AuthDeps = { getSessionUserId: defaultSessionUserId },
@@ -36,6 +36,7 @@ export async function requireUser(
     throw new UnauthorizedError();
   }
   const userId = await deps.getSessionUserId();
-  if (userId) return { userId };
+  // app mono-utilisateur : une session valide ne suffit pas, il faut être le propriétaire
+  if (userId && owner && userId === owner) return { userId };
   throw new UnauthorizedError();
 }

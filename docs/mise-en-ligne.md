@@ -5,7 +5,8 @@
 1. Crée un projet Supabase, région UE.
 2. Dans l'éditeur SQL, exécute `supabase/migrations/0001_init.sql`.
 3. Dans **Authentication → Users**, crée ton utilisateur avec ton e-mail, puis copie son **UID**. Cet UID devient `RAYON_OWNER_ID`.
-4. Dans **Authentication → URL configuration**, renseigne l'adresse Vercel comme Site URL et ajoute `https://TON-APP/auth/callback` aux redirections autorisées.
+4. Dans **Authentication → Sign In / Providers**, **désactive « Allow new users to sign up »** : sinon n'importe qui peut créer un compte avec la clé publique (l'app refuse déjà tout autre compte que le tien, mais autant fermer la porte).
+5. Dans **Authentication → URL configuration**, renseigne l'adresse Vercel comme Site URL et ajoute `https://TON-APP/auth/callback` aux redirections autorisées.
 
 ## 2. Variables d'environnement sur Vercel
 
@@ -32,7 +33,9 @@ Importe le dépôt `sachagigoi/jaft` dans Vercel. Les deux crons de `vercel.json
 - `/api/cron/sync` toutes les 15 min ;
 - `/api/cron/classify` toutes les 5 min.
 
-Attention : sur le plan Hobby de Vercel, les crons ne peuvent s'exécuter qu'une fois par jour. Pour garder ces fréquences, il faut le plan Pro, ou un service de cron externe qui appelle ces deux URL avec l'en-tête `Authorization: Bearer CRON_SECRET`.
+**Attention, plan Hobby (gratuit) :** Vercel **refuse le déploiement** si un cron tourne plus d'une fois par jour. Deux options :
+- **Plan Pro** : garde `vercel.json` tel quel.
+- **Rester en Hobby** : supprime le bloc `crons` de `vercel.json` (ou le fichier) et programme un cron externe gratuit (cron-job.org, GitHub Actions…) qui appelle `GET https://TON-APP/api/cron/sync` toutes les 15 min et `GET https://TON-APP/api/cron/classify` toutes les 5 min, avec l'en-tête `Authorization: Bearer CRON_SECRET`.
 
 ## 4. Premiers pas
 

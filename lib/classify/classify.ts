@@ -8,11 +8,22 @@ export type Classification = { category: [string, string]; tags: string[] };
 
 export type ClassifiableItem = { title?: string; description?: string; author?: string; source: string; mediaType: string; sharedText?: string };
 
+/** Le modèle a répondu, mais pas dans le format attendu : seule erreur qui consomme une tentative. */
+export class InvalidClassificationError extends Error {
+  constructor(message = 'Réponse de classification invalide') {
+    super(message);
+    this.name = 'InvalidClassificationError';
+  }
+}
+
 function parse(raw: unknown): Classification {
-  const v = typeof raw === 'string' ? JSON.parse(raw) : raw;
+  let v: unknown = raw;
+  if (typeof raw === 'string') {
+    try { v = JSON.parse(raw); } catch { throw new InvalidClassificationError('JSON invalide'); }
+  }
   const cat = (v as any)?.category;
   if (!Array.isArray(cat) || cat.length !== 2 || !cat.every((s) => typeof s === 'string' && s.trim())) {
-    throw new Error('Réponse de classification invalide');
+    throw new InvalidClassificationError();
   }
   const tags = Array.isArray((v as any).tags) ? (v as any).tags.filter((t: unknown) => typeof t === 'string').slice(0, 5) : [];
   return { category: [cat[0].trim(), cat[1].trim()], tags };

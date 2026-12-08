@@ -32,5 +32,15 @@ export function parseItemRequest(body: unknown): ParsedRequest {
     }
   }
 
-  return { ok: true, input: { url, text: text ? text.slice(0, 2000) : undefined, origin, ...(Object.keys(meta).length || b.meta ? { meta } : {}) } };
+  // date d'origine (import des favoris existants) : seulement une date passée valide
+  let capturedAt: string | undefined;
+  if (typeof b.capturedAt === 'string') {
+    const t = Date.parse(b.capturedAt);
+    if (!Number.isNaN(t) && t <= Date.now()) capturedAt = new Date(t).toISOString();
+  }
+
+  return {
+    ok: true,
+    input: { url, text: text ? text.slice(0, 2000) : undefined, origin, ...(Object.keys(meta).length || b.meta ? { meta } : {}), ...(capturedAt ? { capturedAt } : {}) },
+  };
 }

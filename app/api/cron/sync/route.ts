@@ -15,11 +15,11 @@ export async function GET(req: Request) {
   const store = getStore();
   const results: Record<string, unknown> = {};
 
-  for (const conn of await connections.list()) {
-    const def = PROVIDERS[conn.provider];
-    if (conn.status !== 'ok' || !def.available()) continue;
+  // fournisseurs en parallèle : chacun dispose de toute la durée de la fonction (runSync borne ses pages)
+  const active = (await connections.list()).filter((c) => c.status === 'ok' && PROVIDERS[c.provider].available());
+  await Promise.all(active.map(async (conn) => {
     try {
-      results[conn.provider] = await runSync(conn, def.make(), {
+      results[conn.provider] = await runSync(conn, PROVIDERS[conn.provider].make(), {
         now: () => new Date(),
         // pas de classification immédiate : le cron /api/cron/classify traite les éléments par lots
         ingest: (url, likedAt) => ingestItem({ url, origin: 'sync', capturedAt: likedAt }, { store, ownerId: conn.ownerId, onCreated: () => {} }),
@@ -29,6 +29,6 @@ export async function GET(req: Request) {
       // une source en panne n'empêche pas les autres
       results[conn.provider] = { error: String(err) };
     }
-  }
+  }));
   return NextResponse.json(results);
 }

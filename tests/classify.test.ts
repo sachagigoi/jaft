@@ -57,11 +57,20 @@ describe('enrichAndClassify', () => {
     expect(await store.getItem(it0.id)).toMatchObject({ classificationStatus: 'pending', classificationAttempts: 1 });
   });
 
-  it(`passe à failed après ${'MAX_ATTEMPTS'} échecs`, async () => {
+  it('passe à failed après MAX_ATTEMPTS réponses invalides', async () => {
     const store = memoryStore();
     const it0 = await store.insertItem({ ownerId: owner, source: 'web', url: 'https://ex.com', normalizedUrl: 'https://ex.com', capturedAt: '2025-01-01T00:00:00Z', captureOrigin: 'extension', title: 'Article' });
     await store.updateItem(it0.id, { classificationAttempts: MAX_ATTEMPTS - 1 });
-    await enrichAndClassify(it0.id, { store, callModel: async () => { throw new Error('API down'); }, fetchImpl: (async () => { throw new Error('x'); }) as unknown as typeof fetch });
+    await enrichAndClassify(it0.id, { store, callModel: async () => ({ category: 'pas un tableau' }), fetchImpl: (async () => { throw new Error('x'); }) as unknown as typeof fetch });
     expect(await store.getItem(it0.id)).toMatchObject({ classificationStatus: 'failed', classificationAttempts: MAX_ATTEMPTS });
+  });
+
+  it('une panne de l’API (ou une clé manquante) ne consomme pas de tentative : reste pending', async () => {
+    const store = memoryStore();
+    const it0 = await store.insertItem({ ownerId: owner, source: 'web', url: 'https://ex.com', normalizedUrl: 'https://ex.com', capturedAt: '2025-01-01T00:00:00Z', captureOrigin: 'extension', title: 'Article' });
+    for (let i = 0; i < MAX_ATTEMPTS + 2; i++) {
+      await enrichAndClassify(it0.id, { store, callModel: async () => { throw new Error('API down'); }, fetchImpl: (async () => { throw new Error('x'); }) as unknown as typeof fetch });
+    }
+    expect(await store.getItem(it0.id)).toMatchObject({ classificationStatus: 'pending', classificationAttempts: 0 });
   });
 });

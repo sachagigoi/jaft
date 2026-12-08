@@ -32,4 +32,10 @@ describe('parseItemRequest', () => {
   it('ne garde que les champs texte attendus dans meta', () => {
     expect(parseItemRequest({ url: 'https://ex.com', meta: { title: 'T', image: 42, evil: 'x' } })).toMatchObject({ ok: true, input: { meta: { title: 'T' } } });
   });
+
+  it('accepte une date de capture passée (import des favoris), ignore une date invalide ou future', () => {
+    expect(parseItemRequest({ url: 'https://ex.com', capturedAt: '2025-05-01T10:00:00.000Z' })).toMatchObject({ ok: true, input: { capturedAt: '2025-05-01T10:00:00.000Z' } });
+    expect((parseItemRequest({ url: 'https://ex.com', capturedAt: 'hier' }) as any).input.capturedAt).toBeUndefined();
+    expect((parseItemRequest({ url: 'https://ex.com', capturedAt: '2999-01-01T00:00:00Z' }) as any).input.capturedAt).toBeUndefined();
+  });
 });

@@ -15,7 +15,8 @@ export async function middleware(req: NextRequest) {
     },
   });
   const { data } = await supabase.auth.getUser();
-  if (!data.user) return NextResponse.redirect(new URL('/login', req.url));
+  const owner = process.env.RAYON_OWNER_ID;
+  if (!data.user || !owner || data.user.id !== owner) return NextResponse.redirect(new URL('/login', req.url));
   return res;
 }
 

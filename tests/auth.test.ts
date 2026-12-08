@@ -34,4 +34,15 @@ describe('requireUser', () => {
     const req = new Request('http://x/api/items', { headers: { authorization: 'Bearer ' } });
     await expect(requireUser(req, { getSessionUserId: noSession })).rejects.toBeInstanceOf(UnauthorizedError);
   });
+
+  it('refuse une session Supabase qui n’est pas celle du propriétaire', async () => {
+    const req = new Request('http://x/api/items');
+    await expect(requireUser(req, { getSessionUserId: async () => 'inconnu' })).rejects.toBeInstanceOf(UnauthorizedError);
+  });
+
+  it('refuse toute session si RAYON_OWNER_ID n’est pas défini', async () => {
+    process.env.RAYON_OWNER_ID = '';
+    const req = new Request('http://x/api/items');
+    await expect(requireUser(req, { getSessionUserId: async () => 'owner-uuid' })).rejects.toBeInstanceOf(UnauthorizedError);
+  });
 });

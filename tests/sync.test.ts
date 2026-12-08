@@ -75,6 +75,51 @@ describe('runSync', () => {
     expect(ingested.map((i) => i.url)).toEqual(['https://youtu.be/c']);
   });
 
+  it('erreur de base pendant l’ingestion : s’interrompt sans avancer le curseur, l’élément est repris ensuite', async () => {
+    const pages: Page[] = [
+      { items: [{ url: 'https://youtu.be/a', likedAt: daysAgo(1) }], next: '1' },
+      { items: [{ url: 'https://youtu.be/b', likedAt: daysAgo(2) }, { url: 'https://youtu.be/c', likedAt: daysAgo(3) }] },
+    ];
+    const first = deps();
+    first.d.ingest = async (url: string, likedAt?: string) => {
+      if (url.endsWith('/b')) throw new Error('connexion Supabase perdue');
+      first.ingested.push({ url, likedAt });
+      return { created: true };
+    };
+    const r1 = await runSync(conn(), fakeProvider(pages), first.d);
+    expect(r1).toMatchObject({ interrupted: true });
+    const saved = first.updates.at(-1)!.cursor!;
+    expect(saved).toMatchObject({ resume: '1' });
+    expect(saved.initialDone).toBeFalsy();
+
+    const second = deps();
+    await runSync(conn(saved), fakeProvider(pages), second.d);
+    expect(second.ingested.map((i) => i.url)).toEqual(['https://youtu.be/b', 'https://youtu.be/c']);
+  });
+
+  it('sauvegarde le curseur après chaque page (un arrêt brutal ne repart pas de zéro)', async () => {
+    const pages: Page[] = [
+      { items: [{ url: 'https://youtu.be/a', likedAt: daysAgo(1) }], next: '1' },
+      { items: [{ url: 'https://youtu.be/b', likedAt: daysAgo(2) }], next: '2' },
+      { items: [{ url: 'https://youtu.be/c', likedAt: daysAgo(3) }] },
+    ];
+    const { d, updates } = deps();
+    await runSync(conn(), fakeProvider(pages), d);
+    const resumes = updates.map((u) => u.cursor?.resume).filter(Boolean);
+    expect(resumes).toEqual(['1', '2']);
+  });
+
+  it('respecte un budget de pages par passage puis reprend', async () => {
+    const pages: Page[] = Array.from({ length: 5 }, (_, i) => ({ items: [{ url: `https://youtu.be/v${i}`, likedAt: daysAgo(i + 1) }], next: i < 4 ? String(i + 1) : undefined }));
+    const first = deps();
+    const r1 = await runSync(conn(), fakeProvider(pages), { ...first.d, maxPages: 2 });
+    expect(r1).toMatchObject({ added: 2, interrupted: true });
+    const second = deps();
+    await runSync(conn(first.updates.at(-1)!.cursor!), fakeProvider(pages), second.d);
+    expect(second.ingested.map((i) => i.url)).toEqual(['https://youtu.be/v2', 'https://youtu.be/v3', 'https://youtu.be/v4']);
+    expect(second.updates.at(-1)?.cursor).toEqual({ initialDone: true, latestSeen: daysAgo(1) });
+  });
+
   it('429 en cours de route : sauvegarde le curseur et reprend au passage suivant', async () => {
     const pages: Page[] = [
       { items: [{ url: 'https://youtu.be/a', likedAt: daysAgo(1) }], next: '1' },

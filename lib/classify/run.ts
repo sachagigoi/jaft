@@ -1,13 +1,13 @@
 import type { Store } from '@/lib/store/types';
 import { enrich } from '@/lib/items/enrich';
-import { classifyItem, anthropicCall, type CallModel } from './classify';
+import { classifyItem, anthropicCall, InvalidClassificationError, type CallModel } from './classify';
 import { resolveCategory } from './categories';
 
 export const MAX_ATTEMPTS = 5;
 
 export type RunDeps = { store: Store; callModel?: CallModel; fetchImpl?: typeof fetch };
 
-/** Enrichit (si besoin) puis classe un élément. Ne lève jamais : un échec laisse l'élément pending (ou failed après MAX_ATTEMPTS). */
+/** Enrichit (si besoin) puis classe un élément. Ne lève jamais : un échec laisse l'élément pending (ou failed après MAX_ATTEMPTS réponses invalides). */
 export async function enrichAndClassify(itemId: string, deps: RunDeps): Promise<void> {
   const { store } = deps;
   const item = await store.getItem(itemId);
@@ -28,9 +28,11 @@ export async function enrichAndClassify(itemId: string, deps: RunDeps): Promise<
     await store.setItemCategory(itemId, categoryId);
     await store.updateItem(itemId, { tags: result.tags, classificationStatus: 'done', classificationAttempts: item.classificationAttempts + 1 });
   } catch (err) {
+    console.error('classification échouée', itemId, err);
+    // panne d'API, clé manquante, réseau : on réessaiera sans pénalité
+    if (!(err instanceof InvalidClassificationError)) return;
     const attempts = item.classificationAttempts + 1;
     await store.updateItem(itemId, { classificationAttempts: attempts, classificationStatus: attempts >= MAX_ATTEMPTS ? 'failed' : 'pending' });
-    console.error('classification échouée', itemId, err);
   }
 }
 

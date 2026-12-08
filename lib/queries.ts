@@ -3,7 +3,7 @@ import { createServerSupabase } from '@/lib/supabase/server';
 import { rowToItem, ITEM_SELECT } from '@/lib/store/supabase';
 import { SupabaseStore } from '@/lib/store/supabase';
 import { resolveCategory } from '@/lib/classify/categories';
-import { countByTopCategory, pickRediscover, rediscoverBounds, slugify } from '@/lib/queries-core';
+import { pickRediscover, rediscoverBounds, slugify } from '@/lib/queries-core';
 import type { Item } from '@/lib/items/types';
 
 /** Requêtes des pages : client de session, donc la RLS limite tout au propriétaire. */
@@ -35,12 +35,12 @@ export async function getRecent(limit = 5): Promise<Item[]> {
 }
 
 export async function getCategoryCounts() {
-  const { data, error } = await (await db()).from('item_categories').select('categories(name, parent:parent_id(name))');
+  // vue SQL : le comptage se fait en base, sans la limite de 1000 lignes de PostgREST
+  const { data, error } = await (await db()).from('category_counts').select('name, item_count');
   if (error) throw error;
-  const paths = (data ?? [])
-    .map((r: any) => (r.categories?.parent?.name ? [r.categories.parent.name, r.categories.name] : null))
-    .filter(Boolean) as [string, string][];
-  return countByTopCategory(paths);
+  return (data ?? [])
+    .map((r: any) => ({ name: r.name as string, slug: slugify(r.name), count: r.item_count as number }))
+    .sort((a, b) => b.count - a.count || a.name.localeCompare(b.name, 'fr'));
 }
 
 /** Éléments d'une catégorie de niveau 1 (par slug), avec la liste de ses sous-catégories. */
@@ -50,14 +50,18 @@ export async function getCategory(slug: string) {
   if (error) throw error;
   const top = (tops ?? []).find((t) => slugify(t.name) === slug);
   if (!top) return null;
-  const { data: subs } = await s.from('categories').select('id, name').eq('parent_id', top.id).order('name');
+  const { data: subs, error: subErr } = await s.from('categories').select('id, name').eq('parent_id', top.id).order('name');
+  if (subErr) throw subErr;
   const subIds = (subs ?? []).map((c) => c.id);
-  if (!subIds.length) return { name: top.name, subcategories: [], items: [] as Item[] };
-  const { data: links } = await s.from('item_categories').select('item_id').in('category_id', subIds);
-  const ids = (links ?? []).map((l) => l.item_id);
-  const { data: rows } = ids.length
-    ? await s.from('items').select(ITEM_SELECT).in('id', ids).order('captured_at', { ascending: false })
-    : { data: [] };
+  if (!subIds.length) return { name: top.name as string, subcategories: [] as string[], items: [] as Item[] };
+  // jointure interne filtrée par sous-catégorie : quelques ids dans l'URL, quel que soit le nombre d'éléments
+  const { data: rows, error: itemsErr } = await s
+    .from('items')
+    .select('*, item_categories!inner(category_id, categories(name, parent:parent_id(name)))')
+    .in('item_categories.category_id', subIds)
+    .order('captured_at', { ascending: false })
+    .limit(500);
+  if (itemsErr) throw itemsErr;
   return { name: top.name as string, subcategories: (subs ?? []).map((c) => c.name as string), items: (rows ?? []).map(rowToItem) };
 }
 

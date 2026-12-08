@@ -1,9 +1,8 @@
 import type { Metadata, Viewport } from 'next';
-import { Archivo, Inter } from 'next/font/google';
+import '@fontsource-variable/inter';
+import '@fontsource/archivo/700.css';
+import '@fontsource/archivo/800.css';
 import './globals.css';
-
-const archivo = Archivo({ subsets: ['latin'], weight: ['700', '800'], variable: '--font-archivo' });
-const inter = Inter({ subsets: ['latin'], weight: ['400', '500', '600'], variable: '--font-inter' });
 
 export const metadata: Metadata = {
   title: 'Jaft',
@@ -15,7 +14,7 @@ export const viewport: Viewport = { themeColor: '#FFFFFF', width: 'device-width'
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="fr" className={`${archivo.variable} ${inter.variable}`}>
+    <html lang="fr">
       <body>{children}</body>
     </html>
   );

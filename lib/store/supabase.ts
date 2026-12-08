@@ -1,6 +1,6 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 import type { Item, NewItem } from '@/lib/items/types';
-import type { Store } from './types';
+import type { Category, Store } from './types';
 
 type Row = Record<string, any>;
 
@@ -24,8 +24,17 @@ export function rowToItem(r: Row): Item {
     lastViewedAt: r.last_viewed_at ?? undefined,
     classificationStatus: r.classification_status,
     classificationAttempts: r.classification_attempts ?? 0,
+    categoryPath: pathFromJoin(r.item_categories),
   };
 }
+
+function pathFromJoin(join: any): [string, string] | undefined {
+  const c = Array.isArray(join) ? join[0]?.categories : undefined;
+  return c?.name && c?.parent?.name ? [c.parent.name, c.name] : undefined;
+}
+
+export const ITEM_SELECT = '*, item_categories(categories(name, parent:parent_id(name)))';
+const toCategory = (r: Row): Category => ({ id: r.id, ownerId: r.owner_id, name: r.name, key: r.key, parentId: r.parent_id });
 
 const COLS: Record<string, string> = {
   ownerId: 'owner_id', source: 'source', url: 'url', normalizedUrl: 'normalized_url', platformId: 'platform_id',
@@ -61,7 +70,7 @@ export class SupabaseStore implements Store {
   }
 
   async getItem(id: string) {
-    const { data, error } = await this.db.from('items').select('*').eq('id', id).maybeSingle();
+    const { data, error } = await this.db.from('items').select(ITEM_SELECT).eq('id', id).maybeSingle();
     if (error) throw error;
     return data ? rowToItem(data) : null;
   }
@@ -69,5 +78,42 @@ export class SupabaseStore implements Store {
   async updateItem(id: string, patch: Partial<Item>) {
     const { error } = await this.db.from('items').update(itemToRow(patch)).eq('id', id);
     if (error) throw error;
+  }
+
+  async listCategoryPaths(ownerId: string) {
+    const { data, error } = await this.db.from('categories').select('name, parent:parent_id(name)').eq('owner_id', ownerId).not('parent_id', 'is', null);
+    if (error) throw error;
+    return (data ?? []).map((r: any) => `${r.parent.name} › ${r.name}`).sort();
+  }
+
+  async findCategory(ownerId: string, parentId: string | null, key: string) {
+    let q = this.db.from('categories').select('*').eq('owner_id', ownerId).eq('key', key);
+    q = parentId ? q.eq('parent_id', parentId) : q.is('parent_id', null);
+    const { data, error } = await q.maybeSingle();
+    if (error) throw error;
+    return data ? toCategory(data) : null;
+  }
+
+  async insertCategory(ownerId: string, name: string, key: string, parentId: string | null) {
+    const { data, error } = await this.db.from('categories').insert({ owner_id: ownerId, name, key, parent_id: parentId }).select('*').single();
+    if (error?.code === '23505') {
+      const found = await this.findCategory(ownerId, parentId, key);
+      if (found) return found;
+    }
+    if (error) throw error;
+    return toCategory(data);
+  }
+
+  async setItemCategory(itemId: string, categoryId: string) {
+    const del = await this.db.from('item_categories').delete().eq('item_id', itemId);
+    if (del.error) throw del.error;
+    const { error } = await this.db.from('item_categories').insert({ item_id: itemId, category_id: categoryId });
+    if (error) throw error;
+  }
+
+  async listPendingItemIds(limit: number) {
+    const { data, error } = await this.db.from('items').select('id').eq('classification_status', 'pending').order('captured_at', { ascending: false }).limit(limit);
+    if (error) throw error;
+    return (data ?? []).map((r: any) => r.id as string);
   }
 }

@@ -1,0 +1,49 @@
+import Anthropic from '@anthropic-ai/sdk';
+import { SYSTEM_PROMPT, userPrompt } from './prompt';
+
+/** Appelle le modèle et renvoie l'entrée de l'outil « ranger » (ou ce que le modèle a produit). */
+export type CallModel = (system: string, user: string) => Promise<unknown>;
+
+export type Classification = { category: [string, string]; tags: string[] };
+
+export type ClassifiableItem = { title?: string; description?: string; author?: string; source: string; mediaType: string; sharedText?: string };
+
+function parse(raw: unknown): Classification {
+  const v = typeof raw === 'string' ? JSON.parse(raw) : raw;
+  const cat = (v as any)?.category;
+  if (!Array.isArray(cat) || cat.length !== 2 || !cat.every((s) => typeof s === 'string' && s.trim())) {
+    throw new Error('Réponse de classification invalide');
+  }
+  const tags = Array.isArray((v as any).tags) ? (v as any).tags.filter((t: unknown) => typeof t === 'string').slice(0, 5) : [];
+  return { category: [cat[0].trim(), cat[1].trim()], tags };
+}
+
+export async function classifyItem(item: ClassifiableItem, existing: string[], callModel: CallModel = anthropicCall): Promise<Classification> {
+  return parse(await callModel(SYSTEM_PROMPT, userPrompt(item, existing)));
+}
+
+export const anthropicCall: CallModel = async (system, user) => {
+  const client = new Anthropic();
+  const res = await client.messages.create({
+    model: process.env.CLAUDE_MODEL ?? 'claude-haiku-5-5',
+    max_tokens: 300,
+    system,
+    tools: [{
+      name: 'ranger',
+      description: 'Range le contenu dans une catégorie à deux niveaux.',
+      input_schema: {
+        type: 'object',
+        properties: {
+          category: { type: 'array', items: { type: 'string' }, minItems: 2, maxItems: 2, description: '[thème, sous-thème]' },
+          tags: { type: 'array', items: { type: 'string' }, maxItems: 5 },
+        },
+        required: ['category'],
+      },
+    }],
+    tool_choice: { type: 'tool', name: 'ranger' },
+    messages: [{ role: 'user', content: user }],
+  });
+  const block = res.content.find((b) => b.type === 'tool_use');
+  if (!block || block.type !== 'tool_use') throw new Error('Pas de réponse outil');
+  return block.input;
+};

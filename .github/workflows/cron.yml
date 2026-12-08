@@ -1,0 +1,22 @@
+# Plan Vercel Hobby : les crons Vercel ne peuvent tourner qu'une fois par jour,
+# donc les tâches régulières de Jaft sont déclenchées depuis GitHub Actions.
+# Secrets du dépôt requis : JAFT_URL (ex. https://jaft.vercel.app) et CRON_SECRET (même valeur que sur Vercel).
+name: Tâches Jaft
+
+on:
+  schedule:
+    - cron: '*/15 * * * *'   # synchro des comptes
+    - cron: '*/5 * * * *'    # classement par l'IA
+  workflow_dispatch: {}
+
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    timeout-minutes: 6
+    steps:
+      - name: Synchro des comptes
+        if: github.event.schedule == '*/15 * * * *' || github.event_name == 'workflow_dispatch'
+        run: curl -fsS --max-time 310 -H "Authorization: Bearer ${{ secrets.CRON_SECRET }}" "${{ secrets.JAFT_URL }}/api/cron/sync"
+      - name: Classement par l'IA
+        if: github.event.schedule == '*/5 * * * *' || github.event_name == 'workflow_dispatch'
+        run: curl -fsS --max-time 310 -H "Authorization: Bearer ${{ secrets.CRON_SECRET }}" "${{ secrets.JAFT_URL }}/api/cron/classify"

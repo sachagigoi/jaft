@@ -29,13 +29,17 @@ Une source dont les identifiants manquent apparaît comme « Non disponible » d
 
 ## 3. Déploiement
 
-Importe le dépôt `sachagigoi/jaft` dans Vercel. Les deux crons de `vercel.json` sont créés automatiquement :
+Le dépôt `sachagigoi/jaft` est relié au projet Vercel **jaft** : chaque push sur `main` déclenche un déploiement.
+
+Avec le plan Hobby, les crons Vercel ne peuvent tourner qu'une fois par jour. Les tâches régulières sont donc lancées par **GitHub Actions** (`.github/workflows/cron.yml`) :
 - `/api/cron/sync` toutes les 15 min ;
 - `/api/cron/classify` toutes les 5 min.
 
-**Attention, plan Hobby (gratuit) :** Vercel **refuse le déploiement** si un cron tourne plus d'une fois par jour. Deux options :
-- **Plan Pro** : garde `vercel.json` tel quel.
-- **Rester en Hobby** : supprime le bloc `crons` de `vercel.json` (ou le fichier) et programme un cron externe gratuit (cron-job.org, GitHub Actions…) qui appelle `GET https://TON-APP/api/cron/sync` toutes les 15 min et `GET https://TON-APP/api/cron/classify` toutes les 5 min, avec l'en-tête `Authorization: Bearer CRON_SECRET`.
+Ce workflow a besoin de deux secrets du dépôt (GitHub → Settings → Secrets and variables → Actions) :
+- `JAFT_URL` : l'adresse de production ;
+- `CRON_SECRET` : la même valeur que sur Vercel.
+
+Remarque : GitHub peut retarder de quelques minutes les tâches planifiées.
 
 ## 4. Premiers pas
 

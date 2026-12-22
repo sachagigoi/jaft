@@ -77,7 +77,8 @@ export async function enrich(source: Source, url: string, given?: PageMeta, text
     mediaType = t.startsWith('article') ? 'article' : t.startsWith('video') ? 'video' : t.startsWith('music') ? 'music' : 'other';
   }
   const { ogType: _ignored, ...meta } = fetched;
-  const merged: PageMeta = { ...meta, ...compact(given ?? {}) };
+  // plateformes à oEmbed : les infos officielles priment (le titre lu dans une page YouTube peut être « YouTube »)
+  const merged: PageMeta = endpoint ? { ...compact(given ?? {}), ...meta } : { ...meta, ...compact(given ?? {}) };
   if (!merged.title) {
     const fallback = text?.trim() || (source === 'instagram' ? 'Post Instagram' : undefined);
     if (fallback) merged.title = fallback.slice(0, 200);

@@ -41,10 +41,17 @@ describe('enrich', () => {
     await expect(enrich('instagram', 'https://www.instagram.com/reel/XYZ', undefined, undefined, f)).resolves.toEqual({ title: 'Post Instagram', mediaType: 'post' });
   });
 
-  it('les métadonnées fournies (extension) priment sur celles récupérées', async () => {
-    const f = fakeFetch({ 'https://www.youtube.com/oembed': { body: JSON.stringify({ title: 'Titre oEmbed', author_name: 'A' }) } });
-    const m = await enrich('youtube', 'https://www.youtube.com/watch?v=abc', { title: 'Titre page' }, undefined, f);
-    expect(m).toMatchObject({ title: 'Titre page', author: 'A', mediaType: 'video' });
+  it('YouTube/Spotify/SoundCloud : le titre officiel (oEmbed) prime sur celui lu dans la page', async () => {
+    const f = fakeFetch({ 'https://www.youtube.com/oembed': { body: JSON.stringify({ title: 'Live set house', author_name: 'A' }) } });
+    const m = await enrich('youtube', 'https://www.youtube.com/watch?v=abc', { title: 'YouTube', description: 'desc page' }, undefined, f);
+    expect(m).toMatchObject({ title: 'Live set house', author: 'A', description: 'desc page', mediaType: 'video' });
+  });
+
+  it('sans oEmbed (Instagram, web) : les métadonnées fournies par l’extension priment', async () => {
+    const html = '<meta property="og:title" content="Titre serveur">';
+    const f = fakeFetch({ 'https://example.com/a': { body: html, type: 'text/html' } });
+    const m = await enrich('web', 'https://example.com/a', { title: 'Titre page' }, undefined, f);
+    expect(m.title).toBe('Titre page');
   });
 
   it('une réponse HTTP en erreur ne lève pas', async () => {
